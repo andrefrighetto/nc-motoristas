@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123a63">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>NC Motoristas</title>
+<style>
+  :root {
+    --azul: #123a63;
+    --verde: #1b7f3b;
+    --azul2: #1d5fa8;
+    --cinza: #f2f4f7;
+    --borda: #c9d1db;
+    --texto: #1a1f26;
+    --vermelho: #b42318;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #fff; color: var(--texto);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { background: var(--azul); color: #fff; padding: 14px 16px; display: flex;
+    align-items: center; justify-content: space-between; min-height: 56px; }
+  header h1 { font-size: 19px; margin: 0; font-weight: 600; }
+  header button { background: none; border: 0; color: #fff; font-size: 16px; padding: 6px 4px; }
+  main { flex: 1; padding: 20px 18px 28px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+  h2 { font-size: 24px; margin: 4px 0 4px; }
+  p.dica { font-size: 17px; color: #4a5563; margin: 0; line-height: 1.35; }
+  .btn { display: block; width: 100%; min-height: 72px; border: 0; border-radius: 14px;
+    font-size: 22px; font-weight: 700; color: #fff; background: var(--azul2); padding: 14px; }
+  .btn:active { filter: brightness(.9); }
+  .btn.verde { background: var(--verde); }
+  .btn.azul { background: var(--azul2); }
+  .btn.claro { background: var(--cinza); color: var(--texto); border: 2px solid var(--borda); font-weight: 600; }
+  .btn.gigante { min-height: 140px; font-size: 26px; }
+  .btn:disabled { opacity: .45; }
+  .linha { display: flex; gap: 12px; }
+  .linha .btn { flex: 1; }
+  .rodape { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+  .placa { font-size: 40px; font-weight: 800; letter-spacing: 2px; text-align: center;
+    padding: 22px; border: 3px solid var(--azul2); border-radius: 14px; background: #eef4fb; }
+  .link { background: none; border: 0; color: var(--azul2); font-size: 18px; text-decoration: underline; padding: 8px; }
+  input.grande { width: 100%; font-size: 34px; padding: 16px; border: 2px solid var(--borda);
+    border-radius: 12px; text-align: center; }
+  input.texto { width: 100%; font-size: 22px; padding: 16px; border: 2px solid var(--borda); border-radius: 12px; }
+  input:focus { outline: 3px solid var(--azul2); border-color: var(--azul2); }
+  .foto { width: 100%; max-height: 46vh; object-fit: contain; border-radius: 12px; background: #000; }
+  .cartao { border: 2px solid var(--borda); border-radius: 14px; padding: 16px; font-size: 19px; line-height: 1.5; background: #fff; }
+  .cartao b { font-size: 22px; }
+  .cartao.sel { border-color: var(--verde); background: #eef8f1; }
+  .status { font-size: 16px; color: #4a5563; text-align: center; }
+  .status.alerta { color: var(--vermelho); font-weight: 600; }
+  .ok { font-size: 22px; color: var(--verde); font-weight: 700; text-align: center; }
+  .erro { color: var(--vermelho); font-size: 18px; font-weight: 600; }
+  .passos { font-size: 15px; color: #6b7280; }
+  .versao { font-size: 12px; color: #9aa3ae; text-align: center; }
+
+  /* Confirmação em tela cheia */
+  #confirma { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center;
+    justify-content: center; gap: 18px; color: #fff; z-index: 50; padding: 24px; text-align: center; }
+  #confirma.on { display: flex; }
+  #confirma .marca { width: 110px; height: 110px; border-radius: 50%; border: 6px solid #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 800; }
+  #confirma .titulo { font-size: 34px; font-weight: 800; }
+  #confirma .sub { font-size: 18px; opacity: .9; }
+
+  /* Leitor de código */
+  #leitor { position: fixed; inset: 0; background: #000; display: none; flex-direction: column; z-index: 40; }
+  #leitor.on { display: flex; }
+  #leitor video { flex: 1; width: 100%; object-fit: cover; }
+  #leitor .mira { position: absolute; left: 4%; right: 4%; top: 38%; height: 18%;
+    border: 3px solid #39d353; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
+  #leitor .topo { position: absolute; top: 0; left: 0; right: 0; padding: 18px; color: #fff;
+    font-size: 19px; text-align: center; background: linear-gradient(rgba(0,0,0,.7), transparent); }
+  #leitor .acoes { position: absolute; bottom: 0; left: 0; right: 0; padding: 16px; display: flex;
+    flex-direction: column; gap: 10px; background: linear-gradient(transparent, rgba(0,0,0,.8)); }
+  #leitor .lanterna { position: absolute; right: 16px; top: 64px; background: rgba(255,255,255,.2);
+    color: #fff; border: 2px solid #fff; border-radius: 10px; font-size: 16px; padding: 10px 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">NC Motoristas</h1>
+  <button id="btnTopo" hidden></button>
+</header>
+<main id="app"></main>
+
+<input id="camera" type="file" accept="image/*" capture="environment" hidden>
+
+<div id="confirma"><div class="marca">&#10003;</div><div class="titulo" id="confTitulo"></div><div class="sub" id="confSub"></div></div>
+
+<div id="leitor">
+  <video id="video" playsinline muted></video>
+  <div class="mira"></div>
+  <div class="topo">Aponte para o código de barras da NF.<br>Deixe o código inteiro dentro do quadro.</div>
+  <button class="lanterna" id="btnLanterna" hidden>Lanterna</button>
+  <div class="acoes">
+    <button class="btn claro" id="btnNaoLeu">NÃO CONSEGUI LER</button>
+    <button class="btn claro" id="btnFecharLeitor">CANCELAR</button>
+  </div>
+</div>
+
+<script src="vendor/zxing.min.js" defer></script>
+<script>
+'use strict';
+/* =================================================================== */
+/* Configuração                                                         */
+/* =================================================================== */
+const VERSAO = '0.1.0';
+// URL do Apps Script implantado como app da Web (termina em /exec).
+const API_URL = '';
+const MOCK = !API_URL || new URLSearchParams(location.search).has('mock');
+
+/* =================================================================== */
+/* Armazenamento local (IndexedDB)                                      */
+/* =================================================================== */
+const db = (() => {
+  let p;
+  function abrir() {
+    if (!p) p = new Promise((res, rej) => {
+      const r = indexedDB.open('nc-app', 1);
+      r.onupgradeneeded = () => {
+        r.result.createObjectStore('fila', { keyPath: 'id' });
+        r.result.createObjectStore('kv');
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return p;
+  }
+  async function tx(store, modo, fn) {
+    const d = await abrir();
+    return new Promise((res, rej) => {
+      const t = d.transaction(store, modo);
+      const s = t.objectStore(store);
+      const out = fn(s);
+      t.oncomplete = () => res(out && 'result' in out ? out.result : out);
+      t.onerror = () => rej(t.error);
+    });
+  }
+  return {
+    get: (k) => tx('kv', 'readonly', s => s.get(k)),
+    set: (k, v) => tx('kv', 'readwrite', s => s.put(v, k)),
+    del: (k) => tx('kv', 'readwrite', s => s.delete(k)),
+    filaAdd: (item) => tx('fila', 'readwrite', s => s.put(item)),
+    filaDel: (id) => tx('fila', 'readwrite', s => s.delete(id)),
+    filaTodos: () => tx('fila', 'readonly', s => s.getAll())
+  };
+})();
+
+/* =================================================================== */
+/* Comunicação com o servidor                                           */
+/* =================================================================== */
+async function api(acao, dados) {
+  const pin = estado.usuario ? estado.usuario.pin : dados && dados.pin;
+  if (MOCK) return mockApi(acao, pin, dados);
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 90000);
+  try {
+    const r = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ acao, pin, dados }),
+      signal: ctl.signal
+    });
+    const j = await r.json();
+    if (!j.ok) throw Object.assign(new Error(j.erro || 'Erro no servidor'), { servidor: true });
+    return j;
+  } finally { clearTimeout(t); }
+}
+
+/* Backend simulado para testes (abrir com ?mock ou sem API_URL) */
+async function mockApi(acao, pin, dados) {
+  await new Promise(r => setTimeout(r, 400));
+  if (localStorage.getItem('mock_offline') === '1') throw new Error('Sem conexão (simulado)');
+  const bd = JSON.parse(localStorage.getItem('mock_bd') || '{"viagens":[],"paradas":[]}');
+  const salvar = () => localStorage.setItem('mock_bd', JSON.stringify(bd));
+  if (pin !== '1234') throw Object.assign(new Error('PIN inválido'), { servidor: true });
+  const usuario = { nome: 'Motorista Teste', perfil: 'motorista', placa_padrao: 'AWA-5H35' };
+  if (acao === 'login') return { ok: true, usuario, placas: ['AWA-5H35', 'TBW-5H33', 'NMN-7C35'] };
+  if (acao === 'abertas') return { ok: true, viagens: bd.viagens.filter(v => v.status === 'ABERTA')
+      .map(v => ({ id: v.id, placa: v.placa, numero_nf: (v.nfs || []).filter(n => n.chave).map(n => String(+n.chave.substr(25, 9))).join(', '), destino: v.destino || '', km_saida: v.km, saida_em: v.quando })) };
+  if (acao === 'iniciar') {
+    if (!bd.viagens.some(v => v.id === dados.id)) bd.viagens.push({ ...dados, fotos: undefined, nfs: (dados.nfs || []).map(n => n.chave ? { chave: n.chave } : { foto: 'sim' }), status: 'ABERTA' });
+    salvar(); return { ok: true };
+  }
+  if (acao === 'concluir') {
+    if (!bd.paradas.some(p => p.id === dados.id)) bd.paradas.push({ ...dados, fotos: undefined });
+    if (dados.ultima) bd.viagens.forEach(v => { if (v.id === dados.viagem_id) v.status = 'ENCERRADA'; });
+    salvar(); return { ok: true };
+  }
+  throw new Error('Ação desconhecida');
+}
+
+/* =================================================================== */
+/* Fila de envio (funciona sem sinal)                                   */
+/* =================================================================== */
+let sincronizando = false;
+async function sincronizar() {
+  if (sincronizando || !estado.usuario) return;
+  sincronizando = true;
+  try {
+    const fila = (await db.filaTodos()).sort((a, b) => a.criado - b.criado);
+    for (const item of fila) {
+      try {
+        await api(item.acao, item.dados);
+        await db.filaDel(item.id);
+        await db.set('ultimoEnvio', Date.now());
+      } catch (e) {
+        if (e.servidor) {
+          item.erro = e.message; item.tentativas = (item.tentativas || 0) + 1;
+          await db.filaAdd(item);
+        }
+        break; // sem sinal ou erro: para e tenta de novo mais tarde
+      }
+    }
+    try {
+      const r = await api('abertas');
+      await db.set('abertas', r.viagens);
+    } catch (e) { /* sem sinal: mantém a lista local */ }
+  } finally {
+    sincronizando = false;
+    atualizarStatus();
+  }
+}
+window.addEventListener('online', sincronizar);
+setInterval(sincronizar, 30000);
+
+async function enfileirar(acao, dados) {
+  await db.filaAdd({ id: dados.id, acao, dados, criado: Date.now() });
+}
+
+/* Viagens abertas: servidor + o que ainda está na fila */
+async function viagensAbertas() {
+  const servidor = (await db.get('abertas')) || [];
+  const fila = await db.filaTodos();
+  const lista = servidor.slice();
+  fila.filter(f => f.acao === 'iniciar').forEach(f => {
+    if (!lista.some(v => v.id === f.dados.id)) lista.push({
+      id: f.dados.id, placa: f.dados.placa,
+      numero_nf: (f.dados.nfs || []).filter(n => n.chave).map(n => numeroNf(n.chave)).join(', '),
+      destino: f.dados.destino || '', km_saida: f.dados.km, saida_em: f.dados.quando
+    });
+  });
+  const encerradas = fila.filter(f => f.acao === 'concluir' && f.dados.ultima).map(f => f.dados.viagem_id);
+  return lista.filter(v => !encerradas.includes(v.id))
+              .sort((a, b) => String(b.saida_em).localeCompare(String(a.saida_em)));
+}
+
+/* =================================================================== */
+/* GPS                                                                  */
+/* =================================================================== */
+let ultimaPos = null, watchId = null;
+function ligarGps() {
+  if (!navigator.geolocation || watchId !== null) return;
+  watchId = navigator.geolocation.watchPosition(
+    p => { ultimaPos = { lat: p.coords.latitude, lng: p.coords.longitude, t: Date.now() }; },
+    () => {}, { enableHighAccuracy: true, maximumAge: 30000, timeout: 30000 });
+}
+function desligarGps() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+}
+function posicaoAtual() {
+  return new Promise(res => {
+    if (ultimaPos && Date.now() - ultimaPos.t < 120000) return res(fmtPos(ultimaPos));
+    if (!navigator.geolocation) return res('');
+    navigator.geolocation.getCurrentPosition(
+      p => res(fmtPos({ lat: p.coords.latitude, lng: p.coords.longitude })),
+      () => res(ultimaPos ? fmtPos(ultimaPos) : ''),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  });
+}
+const fmtPos = p => p.lat.toFixed(6) + ', ' + p.lng.toFixed(6);
+
+/* =================================================================== */
+/* Câmera (foto)                                                        */
+/* =================================================================== */
+const inputCamera = document.getElementById('camera');
+let aoTirarFoto = null;
+/* Tem de ser chamada dentro de um toque do usuário para abrir a câmera direto */
+function tirarFoto(cb) {
+  aoTirarFoto = cb;
+  inputCamera.value = '';
+  inputCamera.click();
+}
+inputCamera.addEventListener('change', async () => {
+  const f = inputCamera.files && inputCamera.files[0];
+  if (!f || !aoTirarFoto) return;
+  const cb = aoTirarFoto; aoTirarFoto = null;
+  cb(await comprimir(f));
+});
+async function comprimir(arquivo, max = 1600, q = 0.72) {
+  const url = URL.createObjectURL(arquivo);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const esc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * esc); c.height = Math.round(img.naturalHeight * esc);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', q);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* =================================================================== */
+/* Leitor de código de barras (contínuo)                                */
+/* =================================================================== */
+const leitor = {
+  el: document.getElementById('leitor'),
+  video: document.getElementById('video'),
+  stream: null, ativo: false, cb: null, falhou: null, track: null, lanterna: false,
+
+  async abrir(cb, falhou) {
+    this.cb = cb; this.falhou = falhou;
+    this.el.classList.add('on');
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
+        facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    } catch (e) {
+      this.fechar();
+      alert('Não foi possível abrir a câmera. Permita o uso da câmera para este app.');
+      return;
+    }
+    this.track = this.stream.getVideoTracks()[0];
+    try { await this.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+    const caps = this.track.getCapabilities ? this.track.getCapabilities() : {};
+    document.getElementById('btnLanterna').hidden = !caps.torch;
+    this.video.srcObject = this.stream;
+    await this.video.play().catch(() => {});
+    this.ativo = true;
+    this.loop();
+  },
+
+  fechar() {
+    this.ativo = false;
+    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+    this.stream = null; this.track = null; this.lanterna = false;
+    this.el.classList.remove('on');
+  },
+
+  async alternarLanterna() {
+    if (!this.track) return;
+    this.lanterna = !this.lanterna;
+    try { await this.track.applyConstraints({ advanced: [{ torch: this.lanterna }] }); } catch (e) {}
+  },
+
+  detector: null, zx: null, canvas: document.createElement('canvas'),
+
+  async decodificar() {
+    const v = this.video;
+    if (!v.videoWidth) return null;
+    // recorta a faixa central (onde fica a mira) para ler mais rápido
+    const w = v.videoWidth, h = v.videoHeight;
+    const cw = w, ch = Math.round(h * 0.5);
+    const cx = 0, cy = Math.round(h * 0.25);
+    const c = this.canvas; c.width = cw; c.height = ch;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(v, cx, cy, cw, ch, 0, 0, cw, ch);
+
+    if ('BarcodeDetector' in window) {
+      if (!this.detector) {
+        try { this.detector = new BarcodeDetector({ formats: ['code_128', 'itf'] }); } catch (e) { this.detector = false; }
+      }
+      if (this.detector) {
+        const r = await this.detector.detect(v).catch(() => []);
+        for (const b of r) if (b.rawValue && b.rawValue.replace(/\D/g, '').length === 44) return b.rawValue;
+        return null;
+      }
+    }
+    if (window.ZXing) {
+      if (!this.zx) {
+        const hints = new Map();
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.ITF]);
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+        this.zx = new ZXing.MultiFormatReader(); this.zx.setHints(hints);
+      }
+      try {
+        const src = new ZXing.HTMLCanvasElementLuminanceSource(c);
+        const bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src));
+        return this.zx.decode(bmp).getText();
+      } catch (e) { return null; }
+    }
+    return null;
+  },
+
+  async loop() {
+    while (this.ativo) {
+      const txt = await this.decodificar();
+      const chave = txt ? String(txt).replace(/\D/g, '') : '';
+      if (chave.length === 44 && chaveValida(chave)) {
+        if (navigator.vibrate) navigator.vibrate(150);
+        const cb = this.cb; this.fechar(); cb(chave); return;
+      }
+      await new Promise(r => setTimeout(r, 120));
+    }
+  }
+};
+document.getElementById('btnFecharLeitor').onclick = () => leitor.fechar();
+document.getElementById('btnLanterna').onclick = () => leitor.alternarLanterna();
+/* "Não consegui ler": fecha o leitor e abre a câmera de foto (mesmo toque) */
+document.getElementById('btnNaoLeu').onclick = () => { const f = leitor.falhou; leitor.fechar(); if (f) f(); };
+
+function chaveValida(c) {
+  if (!/^\d{44}$/.test(c)) return false;
+  let s = 0, p = 2;
+  for (let i = 42; i >= 0; i--) { s += +c[i] * p; p = p === 9 ? 2 : p + 1; }
+  const r = s % 11;
+  return (r < 2 ? 0 : 11 - r) === +c[43];
+}
+const numeroNf = c => String(+c.substr(25, 9));
+
+/* =================================================================== */
+/* Navegação e telas                                                    */
+/* =================================================================== */
+const app = document.getElementById('app');
+const estado = { usuario: null, placas: [], tela: null, pilha: [], fluxo: null };
+
+function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function fmtData(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function ir(tela, empilhar = true) {
+  if (empilhar && estado.tela) estado.pilha.push(estado.tela);
+  estado.tela = tela;
+  history.pushState({ t: tela }, '');
+  desenhar();
+}
+function voltar() {
+  if (leitor.ativo) { leitor.fechar(); return; }
+  const anterior = estado.pilha.pop();
+  if (!anterior) { inicio(); return; }
+  estado.tela = anterior; desenhar();
+}
+window.addEventListener('popstate', () => { if (estado.tela && estado.tela !== 'home' && estado.tela !== 'login') voltar(); });
+
+function cabecalho(titulo, botao, acao) {
+  document.getElementById('titulo').textContent = titulo;
+  const b = document.getElementById('btnTopo');
+  b.hidden = !botao; b.textContent = botao || ''; b.onclick = acao || null;
+}
+
+function inicio() {
+  estado.pilha = []; estado.fluxo = null; estado.tela = 'home';
+  desligarGps(); desenhar();
+}
+
+function confirmar(titulo, cor) {
+  const c = document.getElementById('confirma');
+  c.style.background = cor;
+  document.getElementById('confTitulo').textContent = titulo;
+  document.getElementById('confSub').textContent = navigator.onLine ? 'Enviando...' : 'Sem sinal: será enviada quando tiver conexão.';
+  c.classList.add('on');
+  setTimeout(() => { c.classList.remove('on'); inicio(); }, 2600);
+}
+
+async function atualizarStatus() {
+  const s = document.getElementById('statusEnvio');
+  if (!s) return;
+  const fila = await db.filaTodos();
+  const comErro = fila.filter(f => f.erro);
+  if (comErro.length) {
+    s.className = 'status alerta';
+    s.textContent = comErro.length + ' envio(s) com erro: ' + comErro[0].erro + '. Avise o escritório.';
+  } else if (fila.length) {
+    s.className = 'status alerta';
+    s.textContent = fila.length + ' envio(s) aguardando sinal.';
+  } else {
+    const u = await db.get('ultimoEnvio');
+    s.className = 'status';
+    s.textContent = 'Tudo enviado' + (u ? ' (último às ' + new Date(u).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ')' : '') + '.';
+  }
+}
+
+/* ------------------------------------------------------------------- */
+const telas = {
+
+  login() {
+    cabecalho('NC Motoristas');
+    app.replaceChildren(el(`
+      <h2>Entrar</h2>
+      <p class="dica">Digite o seu PIN de acesso.</p>
+      <input id="pin" class="grande" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+      <div id="msg" class="erro"></div>
+      <div class="rodape"><button class="btn verde" id="entrar">ENTRAR</button></div>
+      <div class="versao">versão ${VERSAO}${MOCK ? ' - modo teste' : ''}</div>`));
+    const pin = document.getElementById('pin');
+    pin.focus();
+    document.getElementById('entrar').onclick = async (ev) => {
+      const b = ev.currentTarget; b.disabled = true; b.textContent = 'ENTRANDO...';
+      try {
+        const r = await api('login', { pin: pin.value.trim() });
+        estado.usuario = { ...r.usuario, pin: pin.value.trim() };
+        estado.placas = r.placas;
+        await db.set('usuario', estado.usuario);
+        await db.set('placas', r.placas);
+        inicio(); sincronizar();
+      } catch (e) {
+        document.getElementById('msg').textContent = e.servidor ? e.message : 'Sem conexão. Para entrar a primeira vez é preciso ter sinal.';
+        b.disabled = false; b.textContent = 'ENTRAR';
+      }
+    };
+  },
+
+  home() {
+    cabecalho('NC Motoristas', 'Sair', async () => {
+      if ((await db.filaTodos()).length) { alert('Ainda há envios pendentes. Espere ter sinal antes de sair.'); return; }
+      if (!confirm('Sair deste usuário?')) return;
+      await db.del('usuario'); estado.usuario = null; estado.tela = 'login'; desenhar();
+    });
+    app.replaceChildren(el(`
+      <p class="dica">Olá, <b>${esc(estado.usuario.nome)}</b>.</p>
+      <button class="btn verde gigante" id="bIniciar">INICIAR ENTREGA</button>
+      <button class="btn azul gigante" id="bConcluir">CONCLUIR ENTREGA</button>
+      <div class="rodape">
+        <div id="statusEnvio" class="status"></div>
+        <div class="versao">versão ${VERSAO}${MOCK ? ' - modo teste' : ''}</div>
+      </div>`));
+    document.getElementById('bIniciar').onclick = async () => {
+      const ultima = (await db.get('ultimaPlaca')) || estado.usuario.placa_padrao || estado.placas[0];
+      estado.fluxo = { tipo: 'iniciar', id: uid(), placa: ultima, nfs: [], trocarPlaca: false };
+      ligarGps(); ir('placa');
+    };
+    document.getElementById('bConcluir').onclick = async () => {
+      estado.fluxo = { tipo: 'concluir', id: uid(), viagens: await viagensAbertas() };
+      ligarGps(); ir('carga');
+    };
+    atualizarStatus();
+    sincronizar();
+  },
+
+  /* ---------- INICIAR ENTREGA ---------- */
+
+  placa() {
+    const f = estado.fluxo;
+    cabecalho('Iniciar entrega', 'Cancelar', inicio);
+    if (f.trocarPlaca) {
+      app.replaceChildren(el(`
+        <p class="passos">Passo 1</p><h2>Escolha a placa</h2>
+        ${estado.placas.map(p => `<button class="btn ${p === f.placa ? 'verde' : 'claro'}" data-p="${esc(p)}">${esc(p)}</button>`).join('')}`));
+      app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { f.placa = b.dataset.p; f.trocarPlaca = false; desenhar(); });
+      return;
+    }
+    app.replaceChildren(el(`
+      <p class="passos">Passo 1</p><h2>Placa do caminhão</h2>
+      <div class="placa">${esc(f.placa)}</div>
+      <button class="link" id="trocar">Trocar placa</button>
+      <div class="rodape"><button class="btn verde" id="ok">CONFIRMAR PLACA</button></div>`));
+    document.getElementById('trocar').onclick = () => { f.trocarPlaca = true; desenhar(); };
+    document.getElementById('ok').onclick = () => ir('nf');
+  },
+
+  nf() {
+    const f = estado.fluxo;
+    cabecalho('Iniciar entrega', 'Voltar', voltar);
+    app.replaceChildren(el(`
+      <p class="passos">Passo 2</p><h2>Nota fiscal</h2>
+      <button class="btn verde gigante" id="scan">ESCANEAR CÓDIGO DA NF</button>
+      <button class="btn claro" id="foto">CÓDIGO NÃO LÊ (TIRAR FOTO)</button>
+      <button class="btn claro" id="sem">ESTOU SEM NF</button>`));
+    document.getElementById('scan').onclick = () => escanearNf(true);
+    document.getElementById('foto').onclick = () => fotografarNf(true);
+    document.getElementById('sem').onclick = () => { f.nf_situacao = 'SEM NF'; f.nfs = []; ir('peso'); };
+  },
+
+  /* Lista das NFs da carga: permite somar várias (lidas ou fotografadas) */
+  nfLista() {
+    const f = estado.fluxo;
+    cabecalho('Iniciar entrega', 'Voltar', voltar);
+    const item = (n, i) => n.chave
+      ? `<div class="cartao sel"><b>NF ${numeroNf(n.chave)}</b> <span style="font-size:15px">(lida)</span><br><span style="font-size:13px;word-break:break-all">${n.chave}</span>${f.nfs.length > 1 ? `<br><button class="link" data-rm="${i}">Remover</button>` : ''}</div>`
+      : `<div class="cartao sel"><b>NF por foto</b><br><img class="foto" style="max-height:22vh;margin-top:8px" src="${n.foto}">${f.nfs.length > 1 ? `<br><button class="link" data-rm="${i}">Remover</button>` : ''}</div>`;
+    app.replaceChildren(el(`
+      <p class="passos">Passo 2</p><h2>${f.nfs.length === 1 ? '1 NF nesta carga' : f.nfs.length + ' NFs nesta carga'}</h2>
+      ${f.nfs.map(item).join('')}
+      <p class="dica">A carga tem mais alguma NF?</p>
+      <div class="linha">
+        <button class="btn claro" id="maisScan">ESCANEAR OUTRA</button>
+        <button class="btn claro" id="maisFoto">FOTO DE OUTRA</button>
+      </div>
+      <div class="rodape"><button class="btn verde" id="ok">AVANÇAR</button></div>`));
+    app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+      if (confirm('Remover esta NF da carga?')) { f.nfs.splice(+b.dataset.rm, 1); desenhar(); }
+    });
+    document.getElementById('maisScan').onclick = () => escanearNf(false);
+    document.getElementById('maisFoto').onclick = () => fotografarNf(false);
+    document.getElementById('ok').onclick = () => irFotoHod();
+  },
+
+  peso() { telaTexto('Peso da carga (kg)', 'peso', 'numeric', 'destino', 'Informe o peso.'); },
+  destino() { telaTexto('Destino (cidade ou cliente)', 'destino', 'text', 'embarcador', 'Informe o destino.'); },
+  embarcador() { telaTexto('Quem embarcou o produto?', 'embarcador', 'text', null, 'Informe quem embarcou.'); },
+
+  fotoHod() {
+    const f = estado.fluxo;
+    const chave = f.tipo === 'iniciar' ? 'foto_hod' : 'foto_hod';
+    cabecalho(f.tipo === 'iniciar' ? 'Iniciar entrega' : 'Concluir entrega', 'Voltar', voltar);
+    app.replaceChildren(el(`
+      <p class="passos">${f.tipo === 'iniciar' ? 'Passo 3' : 'Passo 3'}</p><h2>Foto do hodômetro</h2>
+      ${f[chave] ? `<img class="foto" src="${f[chave]}">` : '<p class="dica">Tire uma foto do painel mostrando o km.</p>'}
+      <div class="rodape">
+        <button class="btn ${f[chave] ? 'claro' : 'verde'}" id="foto">${f[chave] ? 'TIRAR DE NOVO' : 'TIRAR FOTO'}</button>
+        ${f[chave] ? '<button class="btn verde" id="ok">AVANÇAR</button>' : ''}
+      </div>`));
+    document.getElementById('foto').onclick = () => tirarFoto(d => { f[chave] = d; desenhar(); });
+    if (f[chave]) document.getElementById('ok').onclick = () => ir('km');
+  },
+
+  km() {
+    const f = estado.fluxo;
+    cabecalho(f.tipo === 'iniciar' ? 'Iniciar entrega' : 'Concluir entrega', 'Voltar', voltar);
+    app.replaceChildren(el(`
+      <p class="passos">Passo 4</p><h2>Km do hodômetro</h2>
+      <input id="km" class="grande" type="text" inputmode="numeric" pattern="[0-9]*" value="${f.km || ''}" placeholder="000000">
+      <div id="msg" class="erro"></div>
+      <div class="rodape"><button class="btn verde" id="ok">${f.tipo === 'iniciar' ? 'SALVAR E INICIAR' : 'AVANÇAR'}</button></div>`));
+    const inp = document.getElementById('km'); inp.focus();
+    document.getElementById('ok').onclick = async (ev) => {
+      const km = Number(inp.value.replace(/\D/g, ''));
+      if (!(km > 0)) { document.getElementById('msg').textContent = 'Informe o km do hodômetro.'; return; }
+      if (f.tipo === 'concluir' && f.viagem && f.viagem.km_saida && km < Number(f.viagem.km_saida)) {
+        document.getElementById('msg').textContent = 'O km está menor que o da saída (' + f.viagem.km_saida + '). Confira.'; return;
+      }
+      f.km = km;
+      if (f.tipo === 'iniciar') { const b = ev.currentTarget; b.disabled = true; b.textContent = 'SALVANDO...'; await salvarInicio(); }
+      else ir('ultima');
+    };
+  },
+
+  /* ---------- CONCLUIR ENTREGA ---------- */
+
+  carga() {
+    const f = estado.fluxo;
+    cabecalho('Concluir entrega', 'Cancelar', inicio);
+    if (!f.viagens.length) {
+      app.replaceChildren(el(`
+        <h2>Nenhuma entrega iniciada</h2>
+        <p class="dica">Não há entrega aberta para concluir. Use INICIAR ENTREGA quando sair com a carga.</p>
+        <div class="rodape"><button class="btn claro" id="ok">VOLTAR AO INÍCIO</button></div>`));
+      document.getElementById('ok').onclick = inicio; return;
+    }
+    const cartao = v => `<div class="cartao" data-id="${esc(v.id)}"><b>${esc(v.placa)}</b>${v.numero_nf ? ' - NF ' + esc(v.numero_nf) : ''}<br>
+      ${v.destino ? esc(v.destino) + '<br>' : ''}Saída: ${fmtData(v.saida_em)}</div>`;
+    if (f.viagens.length === 1) {
+      const v = f.viagens[0];
+      app.replaceChildren(el(`
+        <p class="passos">Passo 1</p><h2>Esta é a carga?</h2>
+        ${cartao(v)}
+        <div class="rodape"><button class="btn verde" id="ok">SIM, CONCLUIR ESTA</button></div>`));
+      document.getElementById('ok').onclick = () => { f.viagem = v; irCanhoto(); };
+      return;
+    }
+    app.replaceChildren(el(`<p class="passos">Passo 1</p><h2>Qual carga?</h2>${f.viagens.map(cartao).join('')}`));
+    app.querySelectorAll('[data-id]').forEach(c => c.onclick = () => {
+      f.viagem = f.viagens.find(v => v.id === c.dataset.id); irCanhoto();
+    });
+  },
+
+  canhoto() {
+    const f = estado.fluxo;
+    cabecalho('Concluir entrega', 'Voltar', voltar);
+    app.replaceChildren(el(`
+      <p class="passos">Passo 2</p><h2>Foto do canhoto assinado</h2>
+      ${f.foto_canhoto ? `<img class="foto" src="${f.foto_canhoto}">` : '<p class="dica">Fotografe o canhoto da NF assinado pelo recebedor.</p>'}
+      <div class="rodape">
+        <button class="btn ${f.foto_canhoto ? 'claro' : 'verde'}" id="foto">${f.foto_canhoto ? 'TIRAR DE NOVO' : 'TIRAR FOTO'}</button>
+        ${f.foto_canhoto ? '<button class="btn verde" id="ok">AVANÇAR</button>' : ''}
+      </div>`));
+    document.getElementById('foto').onclick = () => tirarFoto(d => { f.foto_canhoto = d; desenhar(); });
+    if (f.foto_canhoto) document.getElementById('ok').onclick = () => irFotoHod();
+  },
+
+  ultima() {
+    cabecalho('Concluir entrega', 'Voltar', voltar);
+    app.replaceChildren(el(`
+      <p class="passos">Passo 5</p><h2>Foi a última descarga desta carga?</h2>
+      <p class="dica">Responda NÃO se ainda falta descarregar parte da carga em outro lugar.</p>
+      <div class="linha">
+        <button class="btn verde" id="sim">SIM</button>
+        <button class="btn claro" id="nao">NÃO</button>
+      </div>`));
+    const travar = () => app.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    document.getElementById('sim').onclick = () => { travar(); salvarConclusao(true); };
+    document.getElementById('nao').onclick = () => { travar(); salvarConclusao(false); };
+  }
+};
+
+/* Tela genérica de texto (fluxo sem NF) */
+function telaTexto(titulo, campo, modo, proxima, aviso) {
+  const f = estado.fluxo;
+  cabecalho('Iniciar entrega', 'Voltar', voltar);
+  app.replaceChildren(el(`
+    <p class="passos">Sem NF</p><h2>${titulo}</h2>
+    <input id="campo" class="${modo === 'numeric' ? 'grande' : 'texto'}" type="text" ${modo === 'numeric' ? 'inputmode="numeric" pattern="[0-9]*"' : 'autocapitalize="characters"'} value="${esc(f[campo] || '')}">
+    <div id="msg" class="erro"></div>
+    <div class="rodape"><button class="btn verde" id="ok">AVANÇAR</button></div>`));
+  const inp = document.getElementById('campo'); inp.focus();
+  document.getElementById('ok').onclick = () => {
+    let v = inp.value.trim();
+    if (modo === 'numeric') v = v.replace(/\D/g, '');
+    if (!v || (modo === 'numeric' && !(Number(v) > 0))) { document.getElementById('msg').textContent = aviso; return; }
+    f[campo] = v;
+    if (proxima) ir(proxima); else irFotoHod();
+  };
+}
+
+/* NFs da carga: leitura do código ou foto; "primeira" troca a tela atual pela lista */
+function escanearNf(primeira) {
+  const f = estado.fluxo;
+  leitor.abrir(chave => {
+    if (f.nfs.some(n => n.chave === chave)) { alert('Esta NF já foi lida nesta carga.'); if (!primeira) desenhar(); return; }
+    f.nfs.push({ chave });
+    if (primeira) ir('nfLista'); else desenhar();
+  }, () => fotografarNf(primeira));
+}
+function fotografarNf(primeira) {
+  const f = estado.fluxo;
+  tirarFoto(d => {
+    f.nfs.push({ foto: d });
+    if (primeira) ir('nfLista'); else desenhar();
+  });
+}
+
+/* Avança para a foto do hodômetro já abrindo a câmera (mesmo toque) */
+function irFotoHod() {
+  const f = estado.fluxo;
+  ir('fotoHod');
+  if (!f.foto_hod) tirarFoto(d => { f.foto_hod = d; desenhar(); });
+}
+function irCanhoto() {
+  const f = estado.fluxo;
+  ir('canhoto');
+  if (!f.foto_canhoto) tirarFoto(d => { f.foto_canhoto = d; desenhar(); });
+}
+
+async function salvarInicio() {
+  const f = estado.fluxo;
+  const dados = {
+    id: f.id, placa: f.placa,
+    nf_situacao: !f.nfs.length ? 'SEM NF' : (f.nfs[0].chave ? 'ESCANEAR' : 'CÓDIGO NÃO LÊ'),
+    nfs: f.nfs,
+    peso: f.peso || '', destino: f.destino || '', embarcador: f.embarcador || '',
+    km: f.km, gps: await posicaoAtual(), quando: new Date().toISOString(),
+    fotos: { hodometro: f.foto_hod || '' }
+  };
+  await enfileirar('iniciar', dados);
+  await db.set('ultimaPlaca', f.placa);
+  confirmar('ENTREGA INICIADA', '#1b7f3b');
+  sincronizar();
+}
+
+async function salvarConclusao(ultima) {
+  const f = estado.fluxo;
+  const dados = {
+    id: f.id, viagem_id: f.viagem.id, km: f.km, ultima,
+    gps: await posicaoAtual(), quando: new Date().toISOString(),
+    fotos: { canhoto: f.foto_canhoto || '', hodometro: f.foto_hod || '' }
+  };
+  await enfileirar('concluir', dados);
+  confirmar('ENTREGA CONCLUÍDA', '#1d5fa8');
+  sincronizar();
+}
+
+function desenhar() {
+  (telas[estado.tela] || telas.home)();
+  window.scrollTo(0, 0);
+}
+
+/* =================================================================== */
+/* Partida                                                              */
+/* =================================================================== */
+(async function partida() {
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  estado.usuario = await db.get('usuario');
+  estado.placas = (await db.get('placas')) || ['AWA-5H35', 'TBW-5H33', 'NMN-7C35'];
+  if (estado.usuario) { inicio(); }
+  else { estado.tela = 'login'; desenhar(); }
+})();
+</script>
+</body>
+</html>
