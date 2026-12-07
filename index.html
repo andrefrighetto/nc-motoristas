@@ -112,7 +112,7 @@
 /* =================================================================== */
 /* Configuração                                                         */
 /* =================================================================== */
-const VERSAO = '0.3.0';
+const VERSAO = '0.3.1';
 // URL do Apps Script implantado como app da Web (termina em /exec).
 const API_URL = 'https://script.google.com/macros/s/AKfycbxCbivzvsgp5oRZ8CzAunZSQ3qDzGbSNdgg9ONLO9S0-ZquoMJXl8fJvlZ1wk4xGZqV/exec';
 const MOCK = !API_URL || new URLSearchParams(location.search).has('mock');
@@ -548,13 +548,13 @@ const telas = {
     cabecalho('Iniciar entrega', 'Cancelar', inicio);
     if (f.trocarPlaca) {
       app.replaceChildren(el(`
-        <p class="passos">Passo 1</p><h2>Escolha a placa</h2>
+        <p class="passos">Passo 1 de 3</p><h2>Escolha a placa</h2>
         ${estado.placas.map(p => `<button class="btn ${p === f.placa ? 'verde' : 'claro'}" data-p="${esc(p)}">${esc(p)}</button>`).join('')}`));
       app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { f.placa = b.dataset.p; f.trocarPlaca = false; desenhar(); });
       return;
     }
     app.replaceChildren(el(`
-      <p class="passos">Passo 1</p><h2>Placa do caminhão</h2>
+      <p class="passos">Passo 1 de 3</p><h2>Placa do caminhão</h2>
       <div class="placa">${esc(f.placa)}</div>
       <button class="link" id="trocar">Trocar placa</button>
       <div class="rodape"><button class="btn verde" id="ok">CONFIRMAR PLACA</button></div>`));
@@ -566,7 +566,7 @@ const telas = {
     const f = estado.fluxo;
     cabecalho('Iniciar entrega', 'Voltar', voltar);
     app.replaceChildren(el(`
-      <p class="passos">Passo 2</p><h2>Nota fiscal</h2>
+      <p class="passos">Passo 2 de 3</p><h2>Nota fiscal</h2>
       <button class="btn verde gigante" id="scan">ESCANEAR CÓDIGO DA NF</button>
       <button class="btn claro" id="foto">CÓDIGO NÃO LÊ (TIRAR FOTO)</button>
       <button class="btn claro" id="pdf">ANEXAR PDF DA NF</button>
@@ -586,7 +586,7 @@ const telas = {
       : n.pdf ? `<div class="cartao sel"><b>NF em PDF</b><br><span style="font-size:15px">${esc(n.nome || 'arquivo.pdf')} - chave não encontrada no PDF, vai o arquivo</span>`
       : `<div class="cartao sel"><b>NF por foto</b><br><img class="foto" style="max-height:22vh;margin-top:8px" src="${n.foto}">${f.nfs.length > 1 ? `<br><button class="link" data-rm="${i}">Remover</button>` : ''}</div>`;
     app.replaceChildren(el(`
-      <p class="passos">Passo 2</p><h2>${f.nfs.length === 1 ? '1 NF nesta carga' : f.nfs.length + ' NFs nesta carga'}</h2>
+      <p class="passos">Passo 2 de 3</p><h2>${f.nfs.length === 1 ? '1 NF nesta carga' : f.nfs.length + ' NFs nesta carga'}</h2>
       ${f.nfs.map(item).join('')}
       <p class="dica">A carga tem mais alguma NF?</p>
       <div class="linha">
@@ -608,39 +608,44 @@ const telas = {
   destino() { telaTexto('Destino (cidade ou cliente)', 'destino', 'text', 'embarcador', 'Informe o destino.'); },
   embarcador() { telaTexto('Quem embarcou o produto?', 'embarcador', 'text', null, 'Informe quem embarcou.'); },
 
-  fotoHod() {
+  /* Hodômetro em uma etapa: digita o km e, em seguida, tira a foto */
+  hodometro() {
     const f = estado.fluxo;
     const ini = f.tipo === 'iniciar';
     cabecalho(ini ? 'Iniciar entrega' : 'Concluir entrega', 'Voltar', voltar);
+    const passo = `<p class="passos">Passo ${ini ? '3 de 3' : '3 de 4'}</p><div class="etapa">HODÔMETRO</div>`;
+    if (!f.foto_hod) {
+      app.replaceChildren(el(`
+        ${passo}
+        <p class="dica">Digite o km que aparece no painel. Depois tire a foto do painel.</p>
+        <input id="km" class="grande" type="text" inputmode="numeric" pattern="[0-9]*" value="${f.km || ''}" placeholder="000000">
+        <div id="msg" class="erro"></div>
+        <div class="rodape"><button class="btn verde gigante" id="ok">CONFIRMAR KM E TIRAR FOTO</button></div>`));
+      document.getElementById('km').focus();
+      document.getElementById('ok').onclick = () => {
+        const km = Number(document.getElementById('km').value.replace(/\D/g, ''));
+        const msg = document.getElementById('msg');
+        if (!(km > 0)) { msg.textContent = 'Informe o km do hodômetro.'; return; }
+        if (!ini && f.viagem && f.viagem.km_saida && km < Number(f.viagem.km_saida)) {
+          msg.textContent = 'O km está menor que o da saída (' + f.viagem.km_saida + '). Confira.'; return;
+        }
+        f.km = km;
+        tirarFoto(d => { f.foto_hod = d; desenhar(); });   // abre a câmera no mesmo toque
+      };
+      return;
+    }
     app.replaceChildren(el(`
-      <p class="passos">Passo ${ini ? '3 de 4' : '3 de 5'}</p>
-      <div class="etapa">HODÔMETRO</div>
-      ${f.foto_hod ? `<img class="foto" src="${f.foto_hod}">` : '<p class="dica">Tire uma foto do painel mostrando o km do caminhão.</p>'}
+      ${passo}
+      <div class="cartao sel"><b>Km ${Number(f.km).toLocaleString('pt-BR')}</b> <button class="link" id="corrigir">corrigir</button></div>
+      <img class="foto" src="${f.foto_hod}">
       <div class="rodape">
-        <button class="btn ${f.foto_hod ? 'claro' : 'verde gigante'}" id="foto">${f.foto_hod ? 'TIRAR DE NOVO' : 'TIRAR FOTO DO HODÔMETRO'}</button>
-        ${f.foto_hod ? '<button class="btn verde" id="ok">AVANÇAR</button>' : ''}
+        <button class="btn claro" id="foto">TIRAR A FOTO DE NOVO</button>
+        <button class="btn verde" id="ok">${ini ? 'SALVAR E INICIAR' : 'AVANÇAR'}</button>
       </div>`));
+    document.getElementById('corrigir').onclick = () => { f.foto_hod = null; desenhar(); };
     document.getElementById('foto').onclick = () => tirarFoto(d => { f.foto_hod = d; desenhar(); });
-    if (f.foto_hod) document.getElementById('ok').onclick = () => ir('km');
-  },
-
-  km() {
-    const f = estado.fluxo;
-    cabecalho(f.tipo === 'iniciar' ? 'Iniciar entrega' : 'Concluir entrega', 'Voltar', voltar);
-    app.replaceChildren(el(`
-      <p class="passos">Passo ${f.tipo === 'iniciar' ? '4 de 4' : '4 de 5'}</p><div class="etapa">KM DO HODÔMETRO</div>
-      <input id="km" class="grande" type="text" inputmode="numeric" pattern="[0-9]*" value="${f.km || ''}" placeholder="000000">
-      <div id="msg" class="erro"></div>
-      <div class="rodape"><button class="btn verde" id="ok">${f.tipo === 'iniciar' ? 'SALVAR E INICIAR' : 'AVANÇAR'}</button></div>`));
-    const inp = document.getElementById('km'); inp.focus();
     document.getElementById('ok').onclick = async (ev) => {
-      const km = Number(inp.value.replace(/\D/g, ''));
-      if (!(km > 0)) { document.getElementById('msg').textContent = 'Informe o km do hodômetro.'; return; }
-      if (f.tipo === 'concluir' && f.viagem && f.viagem.km_saida && km < Number(f.viagem.km_saida)) {
-        document.getElementById('msg').textContent = 'O km está menor que o da saída (' + f.viagem.km_saida + '). Confira.'; return;
-      }
-      f.km = km;
-      if (f.tipo === 'iniciar') { const b = ev.currentTarget; b.disabled = true; b.textContent = 'SALVANDO...'; await salvarInicio(); }
+      if (ini) { const b = ev.currentTarget; b.disabled = true; b.textContent = 'SALVANDO...'; await salvarInicio(); }
       else ir('ultima');
     };
   },
@@ -662,13 +667,13 @@ const telas = {
     if (f.viagens.length === 1) {
       const v = f.viagens[0];
       app.replaceChildren(el(`
-        <p class="passos">Passo 1</p><h2>Esta é a carga?</h2>
+        <p class="passos">Passo 1 de 4</p><h2>Esta é a carga?</h2>
         ${cartao(v)}
         <div class="rodape"><button class="btn verde" id="ok">SIM, CONCLUIR ESTA</button></div>`));
       document.getElementById('ok').onclick = () => { f.viagem = v; irCanhoto(); };
       return;
     }
-    app.replaceChildren(el(`<p class="passos">Passo 1</p><h2>Qual carga?</h2>${f.viagens.map(cartao).join('')}`));
+    app.replaceChildren(el(`<p class="passos">Passo 1 de 4</p><h2>Qual carga?</h2>${f.viagens.map(cartao).join('')}`));
     app.querySelectorAll('[data-id]').forEach(c => c.onclick = () => {
       f.viagem = f.viagens.find(v => v.id === c.dataset.id); irCanhoto();
     });
@@ -680,7 +685,7 @@ const telas = {
     f.canhotos = f.canhotos || [];
     cabecalho('Concluir entrega', 'Voltar', voltar);
     app.replaceChildren(el(`
-      <p class="passos">Passo 2 de 5</p>
+      <p class="passos">Passo 2 de 4</p>
       <div class="etapa">${varios ? 'CANHOTOS ASSINADOS' : 'CANHOTO ASSINADO'}</div>
       ${varios ? `<p class="dica">Esta carga tem ${f.viagem.qtd_nfs} NFs. Fotografe todos os canhotos desta descarga, um de cada vez.</p>` : ''}
       ${f.canhotos.length ? f.canhotos.map((c, i) => `<div class="cartao sel"><b>Canhoto ${i + 1}</b><img class="foto" style="max-height:${varios ? '22vh' : '40vh'};margin-top:8px" src="${c}"><br><button class="link" data-rm="${i}">Remover</button></div>`).join('')
@@ -694,13 +699,13 @@ const telas = {
     const bf = document.getElementById('foto'); if (bf) bf.onclick = add;
     const br = document.getElementById('refazer'); if (br) br.onclick = () => tirarFoto(d => { f.canhotos = [d]; desenhar(); });
     app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { f.canhotos.splice(+b.dataset.rm, 1); desenhar(); });
-    if (f.canhotos.length) document.getElementById('ok').onclick = () => ir('fotoHod');
+    if (f.canhotos.length) document.getElementById('ok').onclick = () => ir('hodometro');
   },
 
   ultima() {
     cabecalho('Concluir entrega', 'Voltar', voltar);
     app.replaceChildren(el(`
-      <p class="passos">Passo 5 de 5</p><h2>Foi a última descarga desta carga?</h2>
+      <p class="passos">Passo 4 de 4</p><h2>Foi a última descarga desta carga?</h2>
       <p class="dica">Responda NÃO se ainda falta descarregar parte da carga em outro lugar.</p>
       <div class="linha">
         <button class="btn verde" id="sim">SIM</button>
@@ -809,7 +814,7 @@ function descNfs(v) {
   if (!nums.length && !outros) return 'Sem NF';
   return (nums.length ? (nums.length > 1 ? 'NFs ' : 'NF ') + esc(nums.join(', ')) : '') + (outros ? (nums.length ? ' + ' : '') + outros + (outros > 1 ? ' NFs' : ' NF') + ' por foto/PDF' : '');
 }
-function irFotoHod() { ir('fotoHod'); }
+function irFotoHod() { ir('hodometro'); }
 function irCanhoto() { ir('canhoto'); }
 
 async function salvarInicio() {
