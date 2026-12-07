@@ -1,5 +1,5 @@
 /* Service worker - NC Motoristas: guarda o app no aparelho para abrir sem sinal */
-const CACHE = 'nc-app-v0.1.0';
+const CACHE = 'nc-app-v0.2.0';
 const ARQUIVOS = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'vendor/zxing.min.js'];
 
 self.addEventListener('install', e => {
