@@ -109,7 +109,7 @@
 /* =================================================================== */
 /* Configuração                                                         */
 /* =================================================================== */
-const VERSAO = '0.2.0';
+const VERSAO = '0.2.1';
 // URL do Apps Script implantado como app da Web (termina em /exec).
 const API_URL = 'https://script.google.com/macros/s/AKfycbxCbivzvsgp5oRZ8CzAunZSQ3qDzGbSNdgg9ONLO9S0-ZquoMJXl8fJvlZ1wk4xGZqV/exec';
 const MOCK = !API_URL || new URLSearchParams(location.search).has('mock');
@@ -770,6 +770,15 @@ async function salvarConclusao(ultima) {
 function desenhar() {
   (telas[estado.tela] || telas.home)();
   window.scrollTo(0, 0);
+  // Enter (ou "Ir"/"Concluir" no teclado do celular) avança para o próximo passo
+  const inp = app.querySelector('input');
+  const ok = app.querySelector('#ok, #entrar');
+  if (inp && ok) {
+    inp.enterKeyHint = ok.textContent.includes('SALVAR') || ok.id === 'entrar' ? 'done' : 'next';
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); if (!ok.disabled) ok.click(); }
+    });
+  }
 }
 
 /* =================================================================== */
