@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#123a63">
+<meta name="theme-color" content="#0b4a36">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>NC Motoristas</title>
+<title>NC Transportes - Motoristas</title>
 <style>
   :root {
-    --azul: #123a63;
-    --verde: #1b7f3b;
-    --azul2: #1d5fa8;
+    --azul: #0b4a36;      /* verde escuro NC (cabeçalho) */
+    --verde: #1f7a4a;     /* verde NC (ação principal) */
+    --azul2: #1d5a8a;     /* concluir entrega */
     --cinza: #f2f4f7;
     --borda: #c9d1db;
     --texto: #1a1f26;
@@ -41,12 +41,15 @@
   .linha .btn { flex: 1; }
   .rodape { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
   .placa { font-size: 40px; font-weight: 800; letter-spacing: 2px; text-align: center;
-    padding: 22px; border: 3px solid var(--azul2); border-radius: 14px; background: #eef4fb; }
-  .link { background: none; border: 0; color: var(--azul2); font-size: 18px; text-decoration: underline; padding: 8px; }
+    padding: 22px; border: 3px solid var(--verde); border-radius: 14px; background: #eef8f1; }
+  .logo { display: block; width: 62%; max-width: 260px; margin: 4px auto 6px; }
+  .etapa { font-size: 30px; font-weight: 800; margin: 6px 0 0; line-height: 1.15; }
+  .icone { font-size: 64px; text-align: center; line-height: 1; margin: 8px 0; }
+  .link { background: none; border: 0; color: var(--verde); font-size: 18px; text-decoration: underline; padding: 8px; }
   input.grande { width: 100%; font-size: 34px; padding: 16px; border: 2px solid var(--borda);
     border-radius: 12px; text-align: center; }
   input.texto { width: 100%; font-size: 22px; padding: 16px; border: 2px solid var(--borda); border-radius: 12px; }
-  input:focus { outline: 3px solid var(--azul2); border-color: var(--azul2); }
+  input:focus { outline: 3px solid var(--verde); border-color: var(--verde); }
   .foto { width: 100%; max-height: 46vh; object-fit: contain; border-radius: 12px; background: #000; }
   .cartao { border: 2px solid var(--borda); border-radius: 14px; padding: 16px; font-size: 19px; line-height: 1.5; background: #fff; }
   .cartao b { font-size: 22px; }
@@ -83,7 +86,7 @@
 </head>
 <body>
 <header>
-  <h1 id="titulo">NC Motoristas</h1>
+  <h1 id="titulo">NC Transportes</h1>
   <button id="btnTopo" hidden></button>
 </header>
 <main id="app"></main>
@@ -109,7 +112,7 @@
 /* =================================================================== */
 /* Configuração                                                         */
 /* =================================================================== */
-const VERSAO = '0.2.1';
+const VERSAO = '0.3.0';
 // URL do Apps Script implantado como app da Web (termina em /exec).
 const API_URL = 'https://script.google.com/macros/s/AKfycbxCbivzvsgp5oRZ8CzAunZSQ3qDzGbSNdgg9ONLO9S0-ZquoMJXl8fJvlZ1wk4xGZqV/exec';
 const MOCK = !API_URL || new URLSearchParams(location.search).has('mock');
@@ -182,7 +185,7 @@ async function mockApi(acao, pin, dados) {
   const usuario = { nome: 'Motorista Teste', perfil: 'motorista', placa_padrao: 'AWA-5H35' };
   if (acao === 'login') return { ok: true, usuario, placas: ['AWA-5H35', 'TBW-5H33', 'NMN-7C35'] };
   if (acao === 'abertas') return { ok: true, viagens: bd.viagens.filter(v => v.status === 'ABERTA')
-      .map(v => ({ id: v.id, placa: v.placa, numero_nf: (v.nfs || []).filter(n => n.chave).map(n => String(+n.chave.substr(25, 9))).join(', '), destino: v.destino || '', km_saida: v.km, saida_em: v.quando })) };
+      .map(v => ({ id: v.id, placa: v.placa, qtd_nfs: (v.nfs || []).length, numero_nf: (v.nfs || []).filter(n => n.chave).map(n => String(+n.chave.substr(25, 9))).join(', '), destino: v.destino || '', km_saida: v.km, saida_em: v.quando })) };
   if (acao === 'iniciar') {
     if (!bd.viagens.some(v => v.id === dados.id)) bd.viagens.push({ ...dados, fotos: undefined, nfs: (dados.nfs || []).map(n => n.chave ? { chave: n.chave } : { foto: 'sim' }), status: 'ABERTA' });
     salvar(); return { ok: true };
@@ -242,6 +245,7 @@ async function viagensAbertas() {
     if (!lista.some(v => v.id === f.dados.id)) lista.push({
       id: f.dados.id, placa: f.dados.placa,
       numero_nf: (f.dados.nfs || []).filter(n => n.chave).map(n => numeroNf(n.chave)).join(', '),
+      qtd_nfs: (f.dados.nfs || []).length,
       destino: f.dados.destino || '', km_saida: f.dados.km, saida_em: f.dados.quando
     });
   });
@@ -482,8 +486,9 @@ async function atualizarStatus() {
 const telas = {
 
   login() {
-    cabecalho('NC Motoristas');
+    cabecalho('NC Transportes');
     app.replaceChildren(el(`
+      <img class="logo" src="logo-nc.png" alt="NC Transportes">
       <h2>Entrar</h2>
       <p class="dica">Digite o seu PIN de acesso.</p>
       <input id="pin" class="grande" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
@@ -509,13 +514,14 @@ const telas = {
   },
 
   home() {
-    cabecalho('NC Motoristas', 'Sair', async () => {
+    cabecalho('NC Transportes', 'Sair', async () => {
       if ((await db.filaTodos()).length) { alert('Ainda há envios pendentes. Espere ter sinal antes de sair.'); return; }
       if (!confirm('Sair deste usuário?')) return;
       await db.del('usuario'); estado.usuario = null; estado.tela = 'login'; desenhar();
     });
     app.replaceChildren(el(`
-      <p class="dica">Olá, <b>${esc(estado.usuario.nome)}</b>.</p>
+      <img class="logo" src="logo-nc.png" alt="NC Transportes">
+      <p class="dica" style="text-align:center">Olá, <b>${esc(estado.usuario.nome)}</b>.</p>
       <button class="btn verde gigante" id="bIniciar">INICIAR ENTREGA</button>
       <button class="btn azul gigante" id="bConcluir">CONCLUIR ENTREGA</button>
       <div class="rodape">
@@ -563,9 +569,11 @@ const telas = {
       <p class="passos">Passo 2</p><h2>Nota fiscal</h2>
       <button class="btn verde gigante" id="scan">ESCANEAR CÓDIGO DA NF</button>
       <button class="btn claro" id="foto">CÓDIGO NÃO LÊ (TIRAR FOTO)</button>
+      <button class="btn claro" id="pdf">ANEXAR PDF DA NF</button>
       <button class="btn claro" id="sem">ESTOU SEM NF</button>`));
     document.getElementById('scan').onclick = () => escanearNf(true);
     document.getElementById('foto').onclick = () => fotografarNf(true);
+    document.getElementById('pdf').onclick = () => anexarPdf(true);
     document.getElementById('sem').onclick = () => { f.nf_situacao = 'SEM NF'; f.nfs = []; ir('peso'); };
   },
 
@@ -574,7 +582,8 @@ const telas = {
     const f = estado.fluxo;
     cabecalho('Iniciar entrega', 'Voltar', voltar);
     const item = (n, i) => n.chave
-      ? `<div class="cartao sel"><b>NF ${numeroNf(n.chave)}</b> <span style="font-size:15px">(lida)</span><br><span style="font-size:13px;word-break:break-all">${n.chave}</span>${f.nfs.length > 1 ? `<br><button class="link" data-rm="${i}">Remover</button>` : ''}</div>`
+      ? `<div class="cartao sel"><b>NF ${numeroNf(n.chave)}</b> <span style="font-size:15px">(${n.origem === 'pdf' ? 'PDF' : 'lida'})</span><br><span style="font-size:13px;word-break:break-all">${n.chave}</span>${f.nfs.length > 1 ? `<br><button class="link" data-rm="${i}">Remover</button>` : ''}</div>`
+      : n.pdf ? `<div class="cartao sel"><b>NF em PDF</b><br><span style="font-size:15px">${esc(n.nome || 'arquivo.pdf')} - chave não encontrada no PDF, vai o arquivo</span>`
       : `<div class="cartao sel"><b>NF por foto</b><br><img class="foto" style="max-height:22vh;margin-top:8px" src="${n.foto}">${f.nfs.length > 1 ? `<br><button class="link" data-rm="${i}">Remover</button>` : ''}</div>`;
     app.replaceChildren(el(`
       <p class="passos">Passo 2</p><h2>${f.nfs.length === 1 ? '1 NF nesta carga' : f.nfs.length + ' NFs nesta carga'}</h2>
@@ -584,12 +593,14 @@ const telas = {
         <button class="btn claro" id="maisScan">ESCANEAR OUTRA</button>
         <button class="btn claro" id="maisFoto">FOTO DE OUTRA</button>
       </div>
+      <button class="btn claro" id="maisPdf">PDF DE OUTRA</button>
       <div class="rodape"><button class="btn verde" id="ok">AVANÇAR</button></div>`));
     app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
       if (confirm('Remover esta NF da carga?')) { f.nfs.splice(+b.dataset.rm, 1); desenhar(); }
     });
     document.getElementById('maisScan').onclick = () => escanearNf(false);
     document.getElementById('maisFoto').onclick = () => fotografarNf(false);
+    document.getElementById('maisPdf').onclick = () => anexarPdf(false);
     document.getElementById('ok').onclick = () => irFotoHod();
   },
 
@@ -599,24 +610,25 @@ const telas = {
 
   fotoHod() {
     const f = estado.fluxo;
-    const chave = f.tipo === 'iniciar' ? 'foto_hod' : 'foto_hod';
-    cabecalho(f.tipo === 'iniciar' ? 'Iniciar entrega' : 'Concluir entrega', 'Voltar', voltar);
+    const ini = f.tipo === 'iniciar';
+    cabecalho(ini ? 'Iniciar entrega' : 'Concluir entrega', 'Voltar', voltar);
     app.replaceChildren(el(`
-      <p class="passos">${f.tipo === 'iniciar' ? 'Passo 3' : 'Passo 3'}</p><h2>Foto do hodômetro</h2>
-      ${f[chave] ? `<img class="foto" src="${f[chave]}">` : '<p class="dica">Tire uma foto do painel mostrando o km.</p>'}
+      <p class="passos">Passo ${ini ? '3 de 4' : '3 de 5'}</p>
+      <div class="etapa">HODÔMETRO</div>
+      ${f.foto_hod ? `<img class="foto" src="${f.foto_hod}">` : '<p class="dica">Tire uma foto do painel mostrando o km do caminhão.</p>'}
       <div class="rodape">
-        <button class="btn ${f[chave] ? 'claro' : 'verde'}" id="foto">${f[chave] ? 'TIRAR DE NOVO' : 'TIRAR FOTO'}</button>
-        ${f[chave] ? '<button class="btn verde" id="ok">AVANÇAR</button>' : ''}
+        <button class="btn ${f.foto_hod ? 'claro' : 'verde gigante'}" id="foto">${f.foto_hod ? 'TIRAR DE NOVO' : 'TIRAR FOTO DO HODÔMETRO'}</button>
+        ${f.foto_hod ? '<button class="btn verde" id="ok">AVANÇAR</button>' : ''}
       </div>`));
-    document.getElementById('foto').onclick = () => tirarFoto(d => { f[chave] = d; desenhar(); });
-    if (f[chave]) document.getElementById('ok').onclick = () => ir('km');
+    document.getElementById('foto').onclick = () => tirarFoto(d => { f.foto_hod = d; desenhar(); });
+    if (f.foto_hod) document.getElementById('ok').onclick = () => ir('km');
   },
 
   km() {
     const f = estado.fluxo;
     cabecalho(f.tipo === 'iniciar' ? 'Iniciar entrega' : 'Concluir entrega', 'Voltar', voltar);
     app.replaceChildren(el(`
-      <p class="passos">Passo 4</p><h2>Km do hodômetro</h2>
+      <p class="passos">Passo ${f.tipo === 'iniciar' ? '4 de 4' : '4 de 5'}</p><div class="etapa">KM DO HODÔMETRO</div>
       <input id="km" class="grande" type="text" inputmode="numeric" pattern="[0-9]*" value="${f.km || ''}" placeholder="000000">
       <div id="msg" class="erro"></div>
       <div class="rodape"><button class="btn verde" id="ok">${f.tipo === 'iniciar' ? 'SALVAR E INICIAR' : 'AVANÇAR'}</button></div>`));
@@ -645,7 +657,7 @@ const telas = {
         <div class="rodape"><button class="btn claro" id="ok">VOLTAR AO INÍCIO</button></div>`));
       document.getElementById('ok').onclick = inicio; return;
     }
-    const cartao = v => `<div class="cartao" data-id="${esc(v.id)}"><b>${esc(v.placa)}</b>${v.numero_nf ? ' - NF ' + esc(v.numero_nf) : ''}<br>
+    const cartao = v => `<div class="cartao" data-id="${esc(v.id)}"><b>${esc(v.placa)}</b><br>${descNfs(v)}<br>
       ${v.destino ? esc(v.destino) + '<br>' : ''}Saída: ${fmtData(v.saida_em)}</div>`;
     if (f.viagens.length === 1) {
       const v = f.viagens[0];
@@ -664,22 +676,31 @@ const telas = {
 
   canhoto() {
     const f = estado.fluxo;
+    const varios = (f.viagem.qtd_nfs || 1) > 1;
+    f.canhotos = f.canhotos || [];
     cabecalho('Concluir entrega', 'Voltar', voltar);
     app.replaceChildren(el(`
-      <p class="passos">Passo 2</p><h2>Foto do canhoto assinado</h2>
-      ${f.foto_canhoto ? `<img class="foto" src="${f.foto_canhoto}">` : '<p class="dica">Fotografe o canhoto da NF assinado pelo recebedor.</p>'}
+      <p class="passos">Passo 2 de 5</p>
+      <div class="etapa">${varios ? 'CANHOTOS ASSINADOS' : 'CANHOTO ASSINADO'}</div>
+      ${varios ? `<p class="dica">Esta carga tem ${f.viagem.qtd_nfs} NFs. Fotografe todos os canhotos desta descarga, um de cada vez.</p>` : ''}
+      ${f.canhotos.length ? f.canhotos.map((c, i) => `<div class="cartao sel"><b>Canhoto ${i + 1}</b><img class="foto" style="max-height:${varios ? '22vh' : '40vh'};margin-top:8px" src="${c}"><br><button class="link" data-rm="${i}">Remover</button></div>`).join('')
+        : '<p class="dica">Fotografe o canhoto da NF assinado pelo recebedor.</p>'}
       <div class="rodape">
-        <button class="btn ${f.foto_canhoto ? 'claro' : 'verde'}" id="foto">${f.foto_canhoto ? 'TIRAR DE NOVO' : 'TIRAR FOTO'}</button>
-        ${f.foto_canhoto ? '<button class="btn verde" id="ok">AVANÇAR</button>' : ''}
+        ${!f.canhotos.length ? '<button class="btn verde gigante" id="foto">TIRAR FOTO DO CANHOTO</button>'
+          : (varios ? '<button class="btn claro" id="foto">FOTO DE OUTRO CANHOTO</button>' : '<button class="btn claro" id="refazer">TIRAR DE NOVO</button>')}
+        ${f.canhotos.length ? '<button class="btn verde" id="ok">AVANÇAR</button>' : ''}
       </div>`));
-    document.getElementById('foto').onclick = () => tirarFoto(d => { f.foto_canhoto = d; desenhar(); });
-    if (f.foto_canhoto) document.getElementById('ok').onclick = () => irFotoHod();
+    const add = () => tirarFoto(d => { f.canhotos.push(d); desenhar(); });
+    const bf = document.getElementById('foto'); if (bf) bf.onclick = add;
+    const br = document.getElementById('refazer'); if (br) br.onclick = () => tirarFoto(d => { f.canhotos = [d]; desenhar(); });
+    app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { f.canhotos.splice(+b.dataset.rm, 1); desenhar(); });
+    if (f.canhotos.length) document.getElementById('ok').onclick = () => ir('fotoHod');
   },
 
   ultima() {
     cabecalho('Concluir entrega', 'Voltar', voltar);
     app.replaceChildren(el(`
-      <p class="passos">Passo 5</p><h2>Foi a última descarga desta carga?</h2>
+      <p class="passos">Passo 5 de 5</p><h2>Foi a última descarga desta carga?</h2>
       <p class="dica">Responda NÃO se ainda falta descarregar parte da carga em outro lugar.</p>
       <div class="linha">
         <button class="btn verde" id="sim">SIM</button>
@@ -710,6 +731,60 @@ function telaTexto(titulo, campo, modo, proxima, aviso) {
   };
 }
 
+/* PDF da NF (ex.: recebido no WhatsApp): procura a chave de 44 dígitos no texto do PDF */
+const inputPdf = Object.assign(document.createElement('input'), { type: 'file', accept: 'application/pdf' });
+let aoEscolherPdf = null;
+inputPdf.addEventListener('change', () => { const a = inputPdf.files && inputPdf.files[0]; if (a && aoEscolherPdf) aoEscolherPdf(a); });
+function anexarPdf(primeira) {
+  const f = estado.fluxo;
+  aoEscolherPdf = async (arq) => {
+    aoEscolherPdf = null;
+    const aviso = document.createElement('p'); aviso.className = 'dica'; aviso.textContent = 'Lendo o PDF...'; app.appendChild(aviso);
+    let chaves = [];
+    try { chaves = await chavesDoPdf(arq); } catch (e) { console.error(e); }
+    const novas = chaves.filter(c => !f.nfs.some(n => n.chave === c));
+    if (chaves.length && !novas.length) { alert('Esta NF já está na carga.'); aviso.remove(); return; }
+    if (novas.length) novas.forEach(c => f.nfs.push({ chave: c, origem: 'pdf' }));
+    else {
+      if (arq.size > 8 * 1024 * 1024) { alert('PDF muito grande (máx. 8 MB).'); aviso.remove(); return; }
+      f.nfs.push({ pdf: await lerDataUrl(arq), nome: arq.name });
+    }
+    if (primeira) ir('nfLista'); else desenhar();
+  };
+  inputPdf.value = ''; inputPdf.click();
+}
+function lerDataUrl(arq) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(arq); });
+}
+/* chave de NF-e (modelo 55) com UF, ano/mês e dígito verificador válidos */
+const UFS = ['11','12','13','14','15','16','17','21','22','23','24','25','26','27','28','29','31','32','33','35','41','42','43','50','51','52','53'];
+function chavePlausivel(c) {
+  if (!chaveValida(c) || c.substr(20, 2) !== '55' || !UFS.includes(c.substr(0, 2))) return false;
+  const aa = +c.substr(2, 2), mm = +c.substr(4, 2);
+  return aa >= 20 && aa <= 40 && mm >= 1 && mm <= 12;
+}
+let pdfjs = null;
+async function chavesDoPdf(arq) {
+  if (!pdfjs) {
+    pdfjs = await import('./vendor/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.mjs';
+  }
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await arq.arrayBuffer()) }).promise;
+  const achadas = [];
+  for (let p = 1; p <= Math.min(doc.numPages, 5); p++) {
+    const tc = await (await doc.getPage(p)).getTextContent();
+    const txt = tc.items.map(i => i.str).join(' ');
+    // a chave vem inteira ou em grupos de 4 dígitos: junta números vizinhos até fechar 44 dígitos
+    const nums = txt.match(/\d+/g) || [];
+    for (let i = 0; i < nums.length; i++) {
+      let c = '';
+      for (let j = i; j < nums.length && c.length < 44; j++) c += nums[j];
+      if (c.length === 44 && chavePlausivel(c) && !achadas.includes(c)) achadas.push(c);
+    }
+  }
+  return achadas;
+}
+
 /* NFs da carga: leitura do código ou foto; "primeira" troca a tela atual pela lista */
 function escanearNf(primeira) {
   const f = estado.fluxo;
@@ -727,31 +802,29 @@ function fotografarNf(primeira) {
   });
 }
 
-/* Avança para a foto do hodômetro já abrindo a câmera (mesmo toque) */
-function irFotoHod() {
-  const f = estado.fluxo;
-  ir('fotoHod');
-  if (!f.foto_hod) tirarFoto(d => { f.foto_hod = d; desenhar(); });
+/* Foto do hodômetro: abre a tela da etapa (a câmera só abre no toque do botão) */
+function descNfs(v) {
+  const nums = v.numero_nf ? String(v.numero_nf).split(',').map(x => x.trim()).filter(Boolean) : [];
+  const outros = Math.max(0, (v.qtd_nfs || nums.length) - nums.length);
+  if (!nums.length && !outros) return 'Sem NF';
+  return (nums.length ? (nums.length > 1 ? 'NFs ' : 'NF ') + esc(nums.join(', ')) : '') + (outros ? (nums.length ? ' + ' : '') + outros + (outros > 1 ? ' NFs' : ' NF') + ' por foto/PDF' : '');
 }
-function irCanhoto() {
-  const f = estado.fluxo;
-  ir('canhoto');
-  if (!f.foto_canhoto) tirarFoto(d => { f.foto_canhoto = d; desenhar(); });
-}
+function irFotoHod() { ir('fotoHod'); }
+function irCanhoto() { ir('canhoto'); }
 
 async function salvarInicio() {
   const f = estado.fluxo;
   const dados = {
     id: f.id, placa: f.placa,
-    nf_situacao: !f.nfs.length ? 'SEM NF' : (f.nfs[0].chave ? 'ESCANEAR' : 'CÓDIGO NÃO LÊ'),
-    nfs: f.nfs,
+    nf_situacao: !f.nfs.length ? 'SEM NF' : (f.nfs[0].chave ? (f.nfs[0].origem === 'pdf' ? 'PDF' : 'ESCANEAR') : (f.nfs[0].pdf ? 'PDF' : 'CÓDIGO NÃO LÊ')),
+    nfs: f.nfs.map(n => n.chave ? { chave: n.chave, origem: n.origem || 'scan' } : n.pdf ? { arquivo: n.pdf } : { foto: n.foto }),
     peso: f.peso || '', destino: f.destino || '', embarcador: f.embarcador || '',
     km: f.km, gps: await posicaoAtual(), quando: new Date().toISOString(),
     fotos: { hodometro: f.foto_hod || '' }
   };
   await enfileirar('iniciar', dados);
   await db.set('ultimaPlaca', f.placa);
-  confirmar('ENTREGA INICIADA', '#1b7f3b');
+  confirmar('ENTREGA INICIADA', '#1f7a4a');
   sincronizar();
 }
 
@@ -760,10 +833,10 @@ async function salvarConclusao(ultima) {
   const dados = {
     id: f.id, viagem_id: f.viagem.id, km: f.km, ultima,
     gps: await posicaoAtual(), quando: new Date().toISOString(),
-    fotos: { canhoto: f.foto_canhoto || '', hodometro: f.foto_hod || '' }
+    fotos: { canhotos: f.canhotos || [], hodometro: f.foto_hod || '' }
   };
   await enfileirar('concluir', dados);
-  confirmar('ENTREGA CONCLUÍDA', '#1d5fa8');
+  confirmar('ENTREGA CONCLUÍDA', '#1d5a8a');
   sincronizar();
 }
 

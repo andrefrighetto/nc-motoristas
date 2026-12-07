@@ -1,5 +1,5 @@
 {
-  "name": "NC Motoristas",
+  "name": "NC Transportes - Motoristas",
   "short_name": "NC Motoristas",
   "description": "Iniciar e concluir entregas - Transportes NC",
   "start_url": "./",
@@ -7,7 +7,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#ffffff",
-  "theme_color": "#123a63",
+  "theme_color": "#0b4a36",
   "lang": "pt-BR",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
