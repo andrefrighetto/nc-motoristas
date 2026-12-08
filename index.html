@@ -34,6 +34,7 @@
   .btn:active { filter: brightness(.9); }
   .btn.verde { background: var(--verde); }
   .btn.azul { background: var(--azul2); }
+  .btn.laranja { background: #b85c00; }
   .btn.claro { background: var(--cinza); color: var(--texto); border: 2px solid var(--borda); font-weight: 600; }
   .btn.gigante { min-height: 140px; font-size: 26px; }
   .btn:disabled { opacity: .45; }
@@ -112,7 +113,7 @@
 /* =================================================================== */
 /* Configuração                                                         */
 /* =================================================================== */
-const VERSAO = '0.3.1';
+const VERSAO = '0.4.0';
 // URL do Apps Script implantado como app da Web (termina em /exec).
 const API_URL = 'https://script.google.com/macros/s/AKfycbxCbivzvsgp5oRZ8CzAunZSQ3qDzGbSNdgg9ONLO9S0-ZquoMJXl8fJvlZ1wk4xGZqV/exec';
 const MOCK = !API_URL || new URLSearchParams(location.search).has('mock');
@@ -188,6 +189,11 @@ async function mockApi(acao, pin, dados) {
       .map(v => ({ id: v.id, placa: v.placa, qtd_nfs: (v.nfs || []).length, numero_nf: (v.nfs || []).filter(n => n.chave).map(n => String(+n.chave.substr(25, 9))).join(', '), destino: v.destino || '', km_saida: v.km, saida_em: v.quando })) };
   if (acao === 'iniciar') {
     if (!bd.viagens.some(v => v.id === dados.id)) bd.viagens.push({ ...dados, fotos: undefined, nfs: (dados.nfs || []).map(n => n.chave ? { chave: n.chave } : { foto: 'sim' }), status: 'ABERTA' });
+    salvar(); return { ok: true };
+  }
+  if (acao === 'abastecer') {
+    bd.abastecimentos = bd.abastecimentos || [];
+    if (!bd.abastecimentos.some(a => a.id === dados.id)) bd.abastecimentos.push({ ...dados, fotos: undefined });
     salvar(); return { ok: true };
   }
   if (acao === 'concluir') {
@@ -524,6 +530,7 @@ const telas = {
       <p class="dica" style="text-align:center">Olá, <b>${esc(estado.usuario.nome)}</b>.</p>
       <button class="btn verde gigante" id="bIniciar">INICIAR ENTREGA</button>
       <button class="btn azul gigante" id="bConcluir">CONCLUIR ENTREGA</button>
+      <button class="btn laranja" id="bAbastecer">ABASTECIMENTO</button>
       <div class="rodape">
         <div id="statusEnvio" class="status"></div>
         <div class="versao">versão ${VERSAO}${MOCK ? ' - modo teste' : ''}</div>
@@ -531,6 +538,11 @@ const telas = {
     document.getElementById('bIniciar').onclick = async () => {
       const ultima = (await db.get('ultimaPlaca')) || estado.usuario.placa_padrao || estado.placas[0];
       estado.fluxo = { tipo: 'iniciar', id: uid(), placa: ultima, nfs: [], trocarPlaca: false };
+      ligarGps(); ir('placa');
+    };
+    document.getElementById('bAbastecer').onclick = async () => {
+      const ultima = (await db.get('ultimaPlaca')) || estado.usuario.placa_padrao || estado.placas[0];
+      estado.fluxo = { tipo: 'abastecer', id: uid(), placa: ultima, trocarPlaca: false };
       ligarGps(); ir('placa');
     };
     document.getElementById('bConcluir').onclick = async () => {
@@ -545,21 +557,21 @@ const telas = {
 
   placa() {
     const f = estado.fluxo;
-    cabecalho('Iniciar entrega', 'Cancelar', inicio);
+    cabecalho(TITULOS[f.tipo], 'Cancelar', inicio);
     if (f.trocarPlaca) {
       app.replaceChildren(el(`
-        <p class="passos">Passo 1 de 3</p><h2>Escolha a placa</h2>
+        ${passo('placa')}<h2>Escolha a placa</h2>
         ${estado.placas.map(p => `<button class="btn ${p === f.placa ? 'verde' : 'claro'}" data-p="${esc(p)}">${esc(p)}</button>`).join('')}`));
       app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { f.placa = b.dataset.p; f.trocarPlaca = false; desenhar(); });
       return;
     }
     app.replaceChildren(el(`
-      <p class="passos">Passo 1 de 3</p><h2>Placa do caminhão</h2>
+      ${passo('placa')}<h2>Placa do caminhão</h2>
       <div class="placa">${esc(f.placa)}</div>
       <button class="link" id="trocar">Trocar placa</button>
       <div class="rodape"><button class="btn verde" id="ok">CONFIRMAR PLACA</button></div>`));
     document.getElementById('trocar').onclick = () => { f.trocarPlaca = true; desenhar(); };
-    document.getElementById('ok').onclick = () => ir('nf');
+    document.getElementById('ok').onclick = () => ir(f.tipo === 'abastecer' ? 'hodometro' : 'nf');
   },
 
   nf() {
@@ -612,11 +624,11 @@ const telas = {
   hodometro() {
     const f = estado.fluxo;
     const ini = f.tipo === 'iniciar';
-    cabecalho(ini ? 'Iniciar entrega' : 'Concluir entrega', 'Voltar', voltar);
-    const passo = `<p class="passos">Passo ${ini ? '3 de 3' : '3 de 4'}</p><div class="etapa">HODÔMETRO</div>`;
+    cabecalho(TITULOS[f.tipo], 'Voltar', voltar);
+    const topo = `${passo('hodometro')}<div class="etapa">HODÔMETRO</div>`;
     if (!f.foto_hod) {
       app.replaceChildren(el(`
-        ${passo}
+        ${topo}
         <p class="dica">Digite o km que aparece no painel. Depois tire a foto do painel.</p>
         <input id="km" class="grande" type="text" inputmode="numeric" pattern="[0-9]*" value="${f.km || ''}" placeholder="000000">
         <div id="msg" class="erro"></div>
@@ -626,7 +638,7 @@ const telas = {
         const km = Number(document.getElementById('km').value.replace(/\D/g, ''));
         const msg = document.getElementById('msg');
         if (!(km > 0)) { msg.textContent = 'Informe o km do hodômetro.'; return; }
-        if (!ini && f.viagem && f.viagem.km_saida && km < Number(f.viagem.km_saida)) {
+        if (f.tipo === 'concluir' && f.viagem && f.viagem.km_saida && km < Number(f.viagem.km_saida)) {
           msg.textContent = 'O km está menor que o da saída (' + f.viagem.km_saida + '). Confira.'; return;
         }
         f.km = km;
@@ -635,7 +647,7 @@ const telas = {
       return;
     }
     app.replaceChildren(el(`
-      ${passo}
+      ${topo}
       <div class="cartao sel"><b>Km ${Number(f.km).toLocaleString('pt-BR')}</b> <button class="link" id="corrigir">corrigir</button></div>
       <img class="foto" src="${f.foto_hod}">
       <div class="rodape">
@@ -646,8 +658,90 @@ const telas = {
     document.getElementById('foto').onclick = () => tirarFoto(d => { f.foto_hod = d; desenhar(); });
     document.getElementById('ok').onclick = async (ev) => {
       if (ini) { const b = ev.currentTarget; b.disabled = true; b.textContent = 'SALVANDO...'; await salvarInicio(); }
-      else ir('ultima');
+      else ir(f.tipo === 'abastecer' ? 'cupom' : 'ultima');
     };
+  },
+
+  /* ---------- ABASTECIMENTO ---------- */
+
+  cupom() {
+    const f = estado.fluxo;
+    cabecalho(TITULOS.abastecer, 'Voltar', voltar);
+    app.replaceChildren(el(`
+      ${passo('cupom')}<div class="etapa">CUPOM DO POSTO</div>
+      ${f.foto_cupom ? `<img class="foto" src="${f.foto_cupom}">` : '<p class="dica">Fotografe o cupom do abastecimento com os litros e o valor legíveis.</p>'}
+      <div class="rodape">
+        <button class="btn ${f.foto_cupom ? 'claro' : 'verde gigante'}" id="foto">${f.foto_cupom ? 'TIRAR DE NOVO' : 'TIRAR FOTO DO CUPOM'}</button>
+        ${f.foto_cupom ? '<button class="btn verde" id="ok">AVANÇAR</button>' : ''}
+      </div>`));
+    document.getElementById('foto').onclick = () => tirarFoto(d => { f.foto_cupom = d; desenhar(); });
+    if (f.foto_cupom) document.getElementById('ok').onclick = () => ir('combustivel');
+  },
+
+  combustivel() {
+    const f = estado.fluxo;
+    cabecalho(TITULOS.abastecer, 'Voltar', voltar);
+    app.replaceChildren(el(`
+      ${passo('combustivel')}<div class="etapa">O QUE FOI ABASTECIDO?</div>
+      <button class="btn verde gigante" data-c="DIESEL">DIESEL</button>
+      <button class="btn claro" data-c="ARLA 32">ARLA 32</button>`));
+    app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { f.combustivel = b.dataset.c; ir('litros'); });
+  },
+
+  litros() {
+    const f = estado.fluxo;
+    cabecalho(TITULOS.abastecer, 'Voltar', voltar);
+    app.replaceChildren(el(`
+      ${passo('litros')}<div class="etapa">LITROS (${esc(f.combustivel)})</div>
+      <p class="dica">Quantos litros estão no cupom? Use vírgula para os decimais.</p>
+      <input id="campo" class="grande" type="text" inputmode="decimal" value="${f.litros ? fmtBR(f.litros) : ''}" placeholder="0,00">
+      <div id="msg" class="erro"></div>
+      <div class="rodape"><button class="btn verde" id="ok">AVANÇAR</button></div>`));
+    document.getElementById('campo').focus();
+    document.getElementById('ok').onclick = () => {
+      const v = numBR(document.getElementById('campo').value);
+      if (!(v > 0) || v > 2000) { document.getElementById('msg').textContent = 'Informe os litros (entre 0 e 2.000).'; return; }
+      f.litros = v; ir('valor');
+    };
+  },
+
+  valor() {
+    const f = estado.fluxo;
+    cabecalho(TITULOS.abastecer, 'Voltar', voltar);
+    app.replaceChildren(el(`
+      ${passo('valor')}<div class="etapa">VALOR TOTAL (R$)</div>
+      <p class="dica">Valor total do cupom: ${fmtBR(f.litros)} litros de ${esc(f.combustivel)}.</p>
+      <input id="campo" class="grande" type="text" inputmode="decimal" value="${f.valor ? fmtBR(f.valor) : ''}" placeholder="0,00">
+      <div id="precoL" class="status"></div>
+      <div id="msg" class="erro"></div>
+      <div class="rodape"><button class="btn verde" id="ok">${f.combustivel === 'ARLA 32' ? 'SALVAR ABASTECIMENTO' : 'AVANÇAR'}</button></div>`));
+    const inp = document.getElementById('campo'); inp.focus();
+    const preco = () => { const v = numBR(inp.value); document.getElementById('precoL').textContent = v > 0 ? 'Preço por litro: R$ ' + fmtBR(v / f.litros, 3) : ''; };
+    inp.addEventListener('input', preco); preco();
+    document.getElementById('ok').onclick = async (ev) => {
+      const v = numBR(inp.value);
+      if (!(v > 0)) { document.getElementById('msg').textContent = 'Informe o valor total.'; return; }
+      const pl = v / f.litros;
+      if ((pl < 2 || pl > 15) && !confirm('O preço por litro deu R$ ' + fmtBR(pl, 3) + '. Está certo?')) return;
+      f.valor = v;
+      if (f.combustivel === 'ARLA 32') { const b = ev.currentTarget; b.disabled = true; b.textContent = 'SALVANDO...'; f.tanque_cheio = ''; await salvarAbastecimento(); }
+      else ir('tanque');
+    };
+  },
+
+  tanque() {
+    cabecalho(TITULOS.abastecer, 'Voltar', voltar);
+    app.replaceChildren(el(`
+      ${passo('tanque')}<h2>Completou o tanque?</h2>
+      <p class="dica">Responda SIM se a bomba parou com o tanque cheio. Isso serve para calcular o consumo (km por litro).</p>
+      <div class="linha">
+        <button class="btn verde" id="sim">SIM</button>
+        <button class="btn claro" id="nao">NÃO</button>
+      </div>`));
+    const f = estado.fluxo;
+    const travar = () => app.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    document.getElementById('sim').onclick = () => { travar(); f.tanque_cheio = 'SIM'; salvarAbastecimento(); };
+    document.getElementById('nao').onclick = () => { travar(); f.tanque_cheio = 'NÃO'; salvarAbastecimento(); };
   },
 
   /* ---------- CONCLUIR ENTREGA ---------- */
@@ -808,6 +902,27 @@ function fotografarNf(primeira) {
 }
 
 /* Foto do hodômetro: abre a tela da etapa (a câmera só abre no toque do botão) */
+const TITULOS = { iniciar: 'Iniciar entrega', concluir: 'Concluir entrega', abastecer: 'Abastecimento' };
+/* "Passo X de N" conforme o fluxo */
+function passo(tela) {
+  const f = estado.fluxo || {};
+  const ordem = {
+    iniciar: ['placa', 'nf', 'hodometro'],
+    concluir: ['carga', 'canhoto', 'hodometro', 'ultima'],
+    abastecer: ['placa', 'hodometro', 'cupom', 'combustivel', 'litros', 'valor', 'tanque']
+  }[f.tipo] || [];
+  let fim = ordem.length;
+  if (f.tipo === 'abastecer' && f.combustivel === 'ARLA 32') fim--;   // ARLA não pergunta tanque cheio
+  const i = ordem.indexOf(tela);
+  return i < 0 ? '' : `<p class="passos">Passo ${i + 1} de ${fim}</p>`;
+}
+function numBR(txt) {   // "1.234,56" ou "1234.56" -> 1234.56
+  let t = String(txt || '').trim().replace(/[^\d.,]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const n = Number(t); return isFinite(n) ? n : 0;
+}
+const fmtBR = (n, d = 2) => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
 function descNfs(v) {
   const nums = v.numero_nf ? String(v.numero_nf).split(',').map(x => x.trim()).filter(Boolean) : [];
   const outros = Math.max(0, (v.qtd_nfs || nums.length) - nums.length);
@@ -830,6 +945,20 @@ async function salvarInicio() {
   await enfileirar('iniciar', dados);
   await db.set('ultimaPlaca', f.placa);
   confirmar('ENTREGA INICIADA', '#1f7a4a');
+  sincronizar();
+}
+
+async function salvarAbastecimento() {
+  const f = estado.fluxo;
+  const dados = {
+    id: f.id, placa: f.placa, km: f.km, combustivel: f.combustivel,
+    litros: f.litros, valor: f.valor, tanque_cheio: f.tanque_cheio || '',
+    gps: await posicaoAtual(), quando: new Date().toISOString(),
+    fotos: { hodometro: f.foto_hod || '', cupom: f.foto_cupom || '' }
+  };
+  await enfileirar('abastecer', dados);
+  await db.set('ultimaPlaca', f.placa);
+  confirmar('ABASTECIMENTO REGISTRADO', '#b85c00');
   sincronizar();
 }
 
